@@ -1,6 +1,6 @@
 {
-  "name": "Buku Tamu Digital",
-  "short_name": "Buku Tamu",
+  "name": "BT Mobile",
+  "short_name": "BT Mobile",
   "description": "Aplikasi buku tamu digital - daftar tamu, rekapitulasi, dan sinkronisasi ke Google Sheets.",
   "lang": "id",
   "dir": "ltr",

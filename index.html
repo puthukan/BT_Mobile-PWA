@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
-  <title>BT Mobile - Buku Tamu Digital</title>
+  <title>BT Mobile</title>
   <script>
     /* Terapkan tema sedini mungkin agar tidak berkedip saat halaman dibuka. */
     (function(){
@@ -504,8 +504,8 @@
   <div class="overlay" id="modalTanggal">
     <div class="sheet">
       <div class="grip"></div>
-      <h2>Pilih Tanggal</h2>
-      <p class="info-teks">Pilih tanggal acara untuk memfilter daftar tamu.</p>
+      <h2 id="tanggalJudul">Pilih Tanggal</h2>
+      <p class="info-teks" id="tanggalInfo">Pilih tanggal acara untuk memfilter daftar tamu.</p>
       <div class="field" style="margin-top:12px;">
         <input id="tanggalPilih" class="input" type="date">
       </div>
@@ -621,7 +621,8 @@
 
   var state = {
     link:'', token:'', data:[], query:'',
-    timer:null, editId:null, detail:null, halaman:'beranda'
+    timer:null, editId:null, detail:null, halaman:'beranda',
+    tanggalMode:'filter'
   };
 
   /* ---------------------------- util ---------------------------- */
@@ -1044,9 +1045,51 @@
   function escapeIcs(t){
     return str(t).replace(/\\/g,'\\\\').replace(/\n/g,'\\n').replace(/,/g,'\\,').replace(/;/g,'\\;');
   }
-  /* Membuat berkas .ics agar iPhone memasang pengingat di aplikasi Kalender. */
-  function tambahKeKalender(){
+  /* Membuka pemilih tanggal. mode 'filter' = saring daftar tamu,
+     mode 'pengingat' = setel tanggal acara sebelum membuat pengingat kalender. */
+  function bukaPilihTanggal(mode){
+    state.tanggalMode = mode || 'filter';
+    var untukPengingat = (state.tanggalMode === 'pengingat');
+    if(untukPengingat){
+      $('tanggalJudul').textContent = 'Pilih Tanggal Acara';
+      $('tanggalInfo').textContent = 'Tanggal acara belum disetel. Pilih tanggal agar pengingat bisa dibuat di Kalender iPhone.';
+      $('tanggalPilih').value = state.detail ? keIso(state.detail.tgl_acara) : '';
+    }else{
+      $('tanggalJudul').textContent = 'Pilih Tanggal';
+      $('tanggalInfo').textContent = 'Pilih tanggal acara untuk memfilter daftar tamu.';
+      $('tanggalPilih').value = '';
+    }
+    bukaOverlay('modalTanggal');
+  }
+  /* Simpan tanggal acara untuk tamu yang sedang dibuka, lalu buat pengingat kalender. */
+  function simpanTanggalPengingat(v){
     var t = state.detail;
+    if(!t || !v) return;
+    var p = v.split('-');
+    var tanggalBaru = p[2] + '/' + p[1] + '/' + p[0];
+    tutupOverlay('modalTanggal');
+    tampilLoadingBar(true);
+    apiKirim(state.link, state.token, 'update', t.no_id, t.nama, t.alamat,
+             t.nominal_uang, t.gawan, tanggalBaru, t.keterangan, t.jenis_tamu)
+      .then(function(){
+        /* Perbarui data lokal supaya tampilan langsung sinkron. */
+        t.tgl_acara = tanggalBaru;
+        for(var i=0;i<state.data.length;i++){
+          if(state.data[i].no_id === t.no_id){ state.data[i].tgl_acara = tanggalBaru; break; }
+        }
+        try{ localStorage.setItem(CACHE_KEY, JSON.stringify(state.data)); }catch(e){}
+        tampilLoadingBar(false);
+        render();
+        bukaDetail(t);            /* segarkan tampilan detail dengan tanggal baru */
+        unduhPengingatKalender(t); /* lanjut membuat berkas pengingat */
+      })
+      .catch(function(){
+        tampilLoadingBar(false);
+        toast('Gagal menyimpan tanggal');
+      });
+  }
+  /* Membuat berkas .ics agar iPhone memasang pengingat di aplikasi Kalender. */
+  function unduhPengingatKalender(t){
     if(!t) return;
     var d = keIso(t.tgl_acara);
     if(!d){ toast('Tanggal acara belum diisi.'); return; }
@@ -1088,6 +1131,14 @@
     var namaFile = 'Pengingat_' + (t.nama || 'Tamu').replace(/[^\w]+/g,'_') + '.ics';
     unduhBerkas(namaFile, ics, 'text/calendar');
     toast('Berkas pengingat diunduh - buka untuk menambah ke Kalender');
+  }
+  /* Tombol "Tambahkan ke Kalender": bila tanggal/pengingat belum disetel,
+     buka pemilih tanggal dulu (seperti di aplikasi Android). */
+  function tambahKeKalender(){
+    var t = state.detail;
+    if(!t) return;
+    if(!keIso(t.tgl_acara)){ bukaPilihTanggal('pengingat'); return; }
+    unduhPengingatKalender(t);
   }
 
   /* --------------------------- catatan --------------------------- */
@@ -1470,14 +1521,12 @@
       state.query = e.target.value.trim();
       render();
     });
-    $('btnKalender').addEventListener('click', function(){
-      $('tanggalPilih').value = '';
-      bukaOverlay('modalTanggal');
-    });
+    $('btnKalender').addEventListener('click', function(){ bukaPilihTanggal('filter'); });
     $('btnTanggalBatal').addEventListener('click', function(){ tutupOverlay('modalTanggal'); });
     $('btnTanggalTerapkan').addEventListener('click', function(){
       var v = $('tanggalPilih').value;
       if(!v){ toast('Pilih tanggal terlebih dahulu'); return; }
+      if(state.tanggalMode === 'pengingat'){ simpanTanggalPengingat(v); return; }
       var p = v.split('-');
       $('inputCari').value = p[2] + '/' + p[1] + '/' + p[0];
       state.query = $('inputCari').value.trim();
