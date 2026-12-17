@@ -1,0 +1,872 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1E88E5">
+  <meta name="description" content="Aplikasi buku tamu digital - daftar tamu, rekapitulasi, dan sinkronisasi ke Google Sheets.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Buku Tamu">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+  <title>Buku Tamu Digital</title>
+  <style>
+    :root{
+      --blue:#1E88E5; --blue-dark:#1565C0; --blue-light:#BBDEFB;
+      --bg:#F4F8FB; --surface:#FFFFFF; --surface2:#EAF1F8; --search:#E3ECF5;
+      --text:#1A1A1A; --text2:#5F6368; --hint:#9E9E9E; --divider:#E0E0E0;
+      --accent:#FF9800; --name:#E65100; --money:#2E7D32; --gawan:#0288D1;
+      --putra:#1E88E5; --putri:#E91E63; --pengantin:#FB8C00; --lainnya:#607D8B;
+      --radius:14px;
+    }
+    *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+    html,body{margin:0;padding:0;height:100%;}
+    body{
+      font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+      background:var(--bg);color:var(--text);font-size:15px;line-height:1.45;
+      -webkit-text-size-adjust:100%;
+    }
+    input,select,textarea,button{font-family:inherit;font-size:16px;}
+    button{cursor:pointer;border:none;background:none;color:inherit;}
+    .hidden{display:none !important;}
+
+    /* ================= LOGIN ================= */
+    #viewLogin{padding:24px;min-height:100%;display:flex;flex-direction:column;justify-content:center;}
+    .login-box{max-width:420px;width:100%;margin:0 auto;text-align:center;}
+    .logo{
+      width:88px;height:88px;border-radius:22px;margin:0 auto;display:block;
+      box-shadow:0 8px 20px rgba(30,136,229,.35);
+    }
+    .login-box h1{font-size:24px;margin:16px 0 2px;color:var(--blue-dark);}
+    .login-box .sub{color:var(--text2);font-size:13px;margin:0 0 22px;}
+    .card{background:var(--surface);border-radius:20px;box-shadow:0 6px 18px rgba(13,71,161,.08);padding:18px;text-align:left;}
+    .label{display:block;font-size:13px;font-weight:bold;color:var(--text);margin-bottom:6px;}
+    .input{
+      width:100%;height:52px;padding:0 14px;border-radius:var(--radius);
+      border:1.5px solid var(--divider);background:#FBFDFF;color:var(--text);
+      outline:none;transition:border-color .15s, box-shadow .15s;
+    }
+    .input:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(30,136,229,.15);}
+    .field{margin-bottom:14px;}
+    .btn{
+      width:100%;height:52px;border-radius:var(--radius);font-weight:bold;font-size:16px;
+      background:linear-gradient(135deg,var(--blue),var(--blue-dark));color:#fff;
+      display:flex;align-items:center;justify-content:center;gap:8px;
+      box-shadow:0 6px 14px rgba(30,136,229,.30);
+    }
+    .btn:active{opacity:.9;}
+    .btn[disabled]{opacity:.6;}
+    .btn-ghost{background:var(--surface2);color:var(--blue-dark);box-shadow:none;}
+    .err{display:none;margin-top:12px;padding:10px 12px;border-radius:10px;
+      background:#FDE7E9;color:#C62828;font-size:13px;text-align:center;}
+    .spinner{
+      width:16px;height:16px;border:2.5px solid rgba(255,255,255,.45);
+      border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;display:none;
+    }
+    @keyframes spin{to{transform:rotate(360deg);}}
+
+    /* ================= HEADER ================= */
+    #viewApp{display:none;min-height:100%;padding-bottom:96px;}
+    header{
+      position:sticky;top:0;z-index:20;
+      background:linear-gradient(135deg,var(--blue),var(--blue-dark));color:#fff;
+      padding:calc(env(safe-area-inset-top) + 12px) 14px 12px;
+      box-shadow:0 3px 12px rgba(13,71,161,.25);
+    }
+    .head-top{display:flex;align-items:center;gap:10px;}
+    .head-title{font-size:17px;font-weight:bold;flex:1;}
+    .head-title small{display:block;font-size:11px;font-weight:normal;opacity:.85;}
+    .icon-btn{
+      width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+      background:rgba(255,255,255,.18);font-size:17px;
+    }
+    .icon-btn:active{background:rgba(255,255,255,.32);}
+    #statusSinkron{font-size:11px;opacity:.9;margin-top:6px;display:block;}
+    #loadingBar{display:none;height:3px;background:rgba(255,255,255,.3);overflow:hidden;margin-top:8px;border-radius:2px;}
+    #loadingBar::after{content:"";display:block;height:100%;width:40%;background:#fff;border-radius:2px;animation:slide 1s infinite;}
+    @keyframes slide{0%{margin-left:-40%;}100%{margin-left:100%;}}
+
+    .search-wrap{padding:12px 14px 0;}
+    .search{
+      width:100%;height:46px;border-radius:23px;border:none;padding:0 16px;
+      background:rgba(255,255,255,.95);box-shadow:0 2px 8px rgba(13,71,161,.15);
+      font-size:15px;outline:none;
+    }
+
+    .banner{
+      margin:10px 14px 0;padding:9px 12px;border-radius:10px;font-size:12.5px;text-align:center;
+      background:#FFF3E0;color:#E65100;border:1px solid #FFE0B2;
+    }
+    .hint{
+      margin:10px 14px 0;padding:11px 12px;border-radius:12px;font-size:12.5px;
+      background:#E3F2FD;color:#0D47A1;border:1px solid #BBDEFB;position:relative;padding-right:34px;
+    }
+    .hint b{display:block;margin-bottom:2px;}
+    .hint .x{position:absolute;top:6px;right:8px;font-size:18px;line-height:1;opacity:.6;}
+
+    /* ================= REKAP ================= */
+    .section{padding:14px;}
+    .rekap{background:var(--surface);border-radius:18px;padding:16px;box-shadow:0 5px 16px rgba(13,71,161,.08);}
+    .rekap-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:10px;}
+    .rekap-head b{font-size:14px;color:var(--blue-dark);}
+    .rekap-head span{font-size:12px;color:var(--text2);}
+    .rt-total{display:flex;align-items:center;justify-content:space-between;
+      background:linear-gradient(135deg,var(--blue),var(--blue-dark));color:#fff;
+      border-radius:14px;padding:12px 16px;margin-bottom:12px;}
+    .rt-total .lbl{font-size:12.5px;opacity:.9;}
+    .rt-total .val{font-size:26px;font-weight:bold;line-height:1.1;}
+    .rt-total .money{font-size:13px;font-weight:bold;opacity:.95;}
+    .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+    .mini{border-radius:12px;padding:10px 12px;background:var(--surface2);border-left:4px solid var(--lainnya);}
+    .mini .m-lbl{font-size:11.5px;color:var(--text2);}
+    .mini .m-val{font-size:19px;font-weight:bold;}
+    .mini .m-money{font-size:11.5px;color:var(--money);font-weight:bold;}
+    .mini.p-putra{border-left-color:var(--putra);}
+    .mini.p-putri{border-left-color:var(--putri);}
+    .mini.p-pengantin{border-left-color:var(--pengantin);}
+    .mini.p-lainnya{border-left-color:var(--lainnya);}
+
+    /* ================= LIST ================= */
+    .list-head{display:flex;align-items:center;justify-content:space-between;padding:4px 14px 0;}
+    .list-head b{font-size:14px;color:var(--blue-dark);}
+    .list-head span{font-size:12px;color:var(--text2);}
+    #listTamu{padding:8px 14px 0;}
+    .kartu{
+      background:var(--surface);border-radius:14px;padding:12px 14px;margin-bottom:10px;
+      box-shadow:0 3px 10px rgba(13,71,161,.07);border-left:5px solid var(--blue);
+    }
+    .kartu:active{background:#F7FBFF;}
+    .k-nama{font-size:16px;font-weight:bold;color:var(--name);}
+    .k-baris{font-size:13px;color:var(--text2);margin-top:3px;word-break:break-word;}
+    .k-gawan{font-size:13px;color:var(--gawan);margin-top:3px;font-weight:600;}
+    .k-money{font-size:15px;font-weight:bold;color:var(--money);margin-top:6px;}
+    .badge{display:inline-block;margin-top:5px;padding:2px 10px;border-radius:20px;
+      background:var(--blue-light);color:var(--blue-dark);font-size:11px;font-weight:bold;}
+    .kosong{text-align:center;color:var(--hint);padding:36px 16px;font-size:14px;}
+
+    /* ================= FAB ================= */
+    #btnTambah{
+      position:fixed;right:18px;bottom:calc(env(safe-area-inset-bottom) + 18px);z-index:30;
+      width:60px;height:60px;border-radius:50%;font-size:30px;color:#fff;font-weight:300;
+      background:linear-gradient(135deg,#FFB74D,var(--accent));
+      box-shadow:0 8px 20px rgba(255,152,0,.45);display:none;align-items:center;justify-content:center;
+    }
+    #btnTambah:active{transform:scale(.95);}
+
+    /* ================= MODAL ================= */
+    .overlay{position:fixed;inset:0;z-index:50;background:rgba(16,32,48,.5);display:none;align-items:flex-end;justify-content:center;}
+    .overlay.show{display:flex;}
+    .sheet{
+      background:var(--surface);width:100%;max-width:520px;max-height:92vh;overflow-y:auto;
+      border-radius:22px 22px 0 0;padding:18px;padding-bottom:calc(env(safe-area-inset-bottom) + 18px);
+      animation:up .25s ease;
+    }
+    @keyframes up{from{transform:translateY(30px);opacity:.4;}to{transform:translateY(0);opacity:1;}}
+    .sheet h2{font-size:17px;margin:0 0 14px;color:var(--blue-dark);}
+    .grip{width:42px;height:5px;border-radius:3px;background:var(--divider);margin:0 auto 12px;}
+    textarea.input{height:auto;min-height:72px;padding:12px 14px;resize:vertical;line-height:1.4;}
+    .row-btn{display:flex;gap:10px;margin-top:18px;}
+    .row-btn .btn{height:50px;}
+    .detail-row{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--divider);font-size:14px;}
+    .detail-row .dl{width:96px;color:var(--text2);flex:none;}
+    .detail-row .dv{flex:1;font-weight:600;word-break:break-word;}
+
+    /* ================= TOAST ================= */
+    #toast{
+      position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 90px);transform:translateX(-50%) translateY(20px);
+      background:rgba(26,26,26,.92);color:#fff;padding:11px 18px;border-radius:24px;font-size:13.5px;
+      opacity:0;pointer-events:none;transition:opacity .2s, transform .2s;z-index:99;max-width:88%;text-align:center;
+    }
+    #toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+    @media (prefers-color-scheme: dark){
+      :root{
+        --bg:#101820; --surface:#1B2733; --surface2:#243342; --search:#243342;
+        --text:#ECEFF1; --text2:#B0BEC5; --hint:#78909C; --divider:#2E4050; --blue-light:#1B3A57;
+      }
+      .input{background:#1F2C3A;color:var(--text);}
+      .kartu{box-shadow:none;}
+      .login-box h1{color:var(--blue-light);}
+      .hint{background:#16324A;color:#BBDEFB;border-color:#1B3A57;}
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ======================= LOGIN ======================= -->
+  <div id="viewLogin">
+    <div class="login-box">
+      <img class="logo" src="icons/icon-192.png" alt="Logo Buku Tamu">
+      <h1>Buku Tamu Digital</h1>
+      <p class="sub">Masuk untuk melanjutkan</p>
+
+      <div class="card">
+        <div class="field">
+          <label class="label" for="loginEmail">Email</label>
+          <input id="loginEmail" class="input" type="email" inputmode="email"
+                 autocomplete="username" placeholder="nama@email.com">
+        </div>
+        <div class="field">
+          <label class="label" for="loginPassword">Password</label>
+          <input id="loginPassword" class="input" type="password"
+                 autocomplete="current-password" placeholder="Password Anda">
+        </div>
+        <button id="btnLogin" class="btn">
+          <span class="spinner" id="loginSpinner"></span>
+          <span id="loginBtnText">Masuk</span>
+        </button>
+        <div class="err" id="loginError"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================= APLIKASI ======================= -->
+  <div id="viewApp">
+    <header>
+      <div class="head-top">
+        <div class="head-title">
+          Buku Tamu Digital
+          <small>Versi iPhone / Web</small>
+        </div>
+        <button id="btnSinkron" class="icon-btn" title="Sinkron sekarang">&#8635;</button>
+        <button id="btnKeluar" class="icon-btn" title="Keluar / ganti akun">&#9099;</button>
+      </div>
+      <span id="statusSinkron">Belum tersinkron</span>
+      <div id="loadingBar"></div>
+
+      <div class="search-wrap">
+        <input id="inputCari" class="search" type="search"
+               placeholder="Cari nama atau alamat..." autocomplete="off">
+      </div>
+    </header>
+
+    <div id="hintInstall" class="hint hidden">
+      <button class="x" id="btnTutupHint" title="Tutup">&times;</button>
+      <b>Pasang di Layar Utama</b>
+      Ketuk tombol <b style="display:inline">Bagikan</b> di Safari, lalu pilih "Add to Home Screen".
+    </div>
+
+    <div id="bannerOffline" class="banner hidden">
+      Tidak ada koneksi. Menampilkan data tersimpan (cache).
+    </div>
+
+    <div class="section">
+      <div class="rekap">
+        <div class="rekap-head">
+          <b>Rekapitulasi</b>
+          <span id="infoJumlah">0 data tamu</span>
+        </div>
+        <div id="rekapBox"></div>
+      </div>
+    </div>
+
+    <div class="list-head">
+      <b>Daftar Tamu</b>
+      <span>Ketuk kartu untuk ubah / hapus</span>
+    </div>
+    <div id="listTamu"></div>
+  </div>
+
+  <button id="btnTambah" title="Tambah tamu">+</button>
+
+  <!-- ======================= MODAL FORM ======================= -->
+  <div class="overlay" id="modalForm">
+    <div class="sheet">
+      <div class="grip"></div>
+      <h2 id="formTitle">Tambah Tamu</h2>
+
+      <div class="field">
+        <label class="label" for="fNama">Nama Tamu</label>
+        <input id="fNama" class="input" type="text" placeholder="Nama lengkap">
+      </div>
+      <div class="field">
+        <label class="label" for="fAlamat">Alamat</label>
+        <input id="fAlamat" class="input" type="text" placeholder="Alamat / instansi">
+      </div>
+      <div class="field">
+        <label class="label" for="fNominal">Nominal Uang</label>
+        <input id="fNominal" class="input" type="text" inputmode="numeric" placeholder="Contoh: 50000">
+      </div>
+      <div class="field">
+        <label class="label" for="fGawan">Gawan</label>
+        <input id="fGawan" class="input" type="text" placeholder="Bawaan / hadiah (opsional)">
+      </div>
+      <div class="field">
+        <label class="label" for="fTanggal">Tanggal Acara</label>
+        <input id="fTanggal" class="input" type="date">
+      </div>
+      <div class="field">
+        <label class="label" for="fJenis">Jenis Tamu</label>
+        <select id="fJenis" class="input"></select>
+      </div>
+      <div class="field" id="wrapLainnya" style="display:none;">
+        <label class="label" for="fLainnya">Keterangan Lainnya</label>
+        <input id="fLainnya" class="input" type="text" placeholder="Tulis jenis tamu di sini">
+      </div>
+      <div class="field">
+        <label class="label" for="fKeterangan">Keterangan</label>
+        <textarea id="fKeterangan" class="input" placeholder="Catatan tambahan (opsional)"></textarea>
+      </div>
+
+      <div class="row-btn">
+        <button class="btn btn-ghost" id="btnBatal">Batal</button>
+        <button class="btn" id="btnSimpan">Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================= MODAL DETAIL ======================= -->
+  <div class="overlay" id="sheetDetail">
+    <div class="sheet">
+      <div class="grip"></div>
+      <h2>Detail Tamu</h2>
+      <div id="detailBody"></div>
+      <div class="row-btn">
+        <button class="btn btn-ghost" id="btnTutupDetail">Tutup</button>
+        <button class="btn" id="btnEditDetail">Ubah</button>
+      </div>
+      <div class="row-btn" style="margin-top:10px;">
+        <button class="btn" id="btnHapusDetail"
+                style="background:linear-gradient(135deg,#EF5350,#C62828);box-shadow:0 6px 14px rgba(198,40,40,.3);">
+          Hapus Data
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+  <script>
+  /* =========================================================================
+     BUKU TAMU DIGITAL - versi web (GitHub Pages)
+     Data diambil langsung dari Google Apps Script (login + database pengguna).
+     Endpoint Apps Script mengizinkan CORS (Access-Control-Allow-Origin: *),
+     jadi tidak diperlukan server perantara.
+     ========================================================================= */
+
+  /* URL script MASTER untuk verifikasi login (sama dengan versi Android). */
+  var MASTER_URL = "https://script.google.com/macros/s/AKfycby6dOE7XMiVox55zaPoQgcmpBKnExvGzWtm0jpgA7Mc313nChFPPPaWTb2lLdxXI3TL7w/exec";
+
+  var CFG_LINK  = 'bt_db_link';
+  var CFG_AUTH  = 'bt_db_auth';
+  var CACHE_KEY = 'bt_cache_tamu';
+  var HINT_KEY  = 'bt_hint_dismiss';
+
+  /* Urutan opsi jenis tamu. Indeks 0 = placeholder -> data dikirim kosong. */
+  var JENIS = ['--- Jenis Tamu ---', 'Tamu Putra', 'Tamu Putri', 'Pengantin', 'Lainnya'];
+
+  var state = {
+    link: '', token: '', data: [], query: '',
+    timer: null, editId: null, detail: null
+  };
+
+  /* ---------------------------- util ---------------------------- */
+  function $(id){ return document.getElementById(id); }
+  function str(v){ return (v === null || v === undefined || String(v) === 'null') ? '' : String(v); }
+  function esc(s){
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
+      return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c];
+    });
+  }
+  function angka(v){
+    var n = parseInt(String(v == null ? '' : v).replace(/[^0-9]/g,''), 10);
+    return isNaN(n) ? 0 : n;
+  }
+  function rupiah(v){
+    var n = angka(v);
+    try{
+      return new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(n);
+    }catch(e){ return 'Rp ' + n; }
+  }
+  function iso(d){
+    return d.getFullYear() + '-' + ('0'+(d.getMonth()+1)).slice(-2) + '-' + ('0'+d.getDate()).slice(-2);
+  }
+  /* Mengubah nilai tanggal apa pun menjadi format YYYY-MM-DD (bila memungkinkan). */
+  function keIso(t){
+    t = str(t);
+    if(!t) return '';
+    if(/^\d{4}-\d{2}-\d{2}/.test(t)) return t.slice(0,10);
+    var m = t.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+    if(m) return m[3]+'-'+('0'+m[2]).slice(-2)+'-'+('0'+m[1]).slice(-2);
+    var d = new Date(t);
+    return isNaN(d.getTime()) ? '' : iso(d);
+  }
+  function tampilkanTanggal(t){
+    var i = keIso(t);
+    if(!i) return str(t);
+    var p = i.split('-');
+    return p[2]+'/'+p[1]+'/'+p[0];
+  }
+  /* Mengembalikan data tanggal dari server menjadi format ramah tampilan. */
+  function bersihkanTanggal(raw){
+    raw = str(raw);
+    if(!raw) return '';
+    if(raw.indexOf('GMT') >= 0){
+      var d = new Date(raw);
+      return isNaN(d.getTime()) ? raw.split('GMT')[0].trim() : iso(d);
+    }
+    if(raw.indexOf('T') >= 0) return raw.split('T')[0];
+    return raw;
+  }
+  function gawanTampil(g){
+    g = str(g);
+    return g && g !== '-';
+  }
+  function toast(msg){
+    var t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(t._h);
+    t._h = setTimeout(function(){ t.classList.remove('show'); }, 2200);
+  }
+  function tampilLoadingBar(on){
+    $('loadingBar').style.display = on ? 'block' : 'none';
+    $('btnSinkron').disabled = !!on;
+  }
+  function tampilkan(id){
+    $('viewLogin').style.display = (id === 'viewLogin') ? 'flex' : 'none';
+    $('viewApp').style.display   = (id === 'viewApp')   ? 'block' : 'none';
+    $('btnTambah').style.display = (id === 'viewApp')   ? 'flex' : 'none';
+  }
+  function safeJson(t){
+    try{ return JSON.parse(String(t || '').trim()); }catch(e){ return null; }
+  }
+
+  /* ======================= akses Google Apps Script =======================
+     Semua panggilan memakai GET/POST sederhana (tanpa header khusus) supaya
+     tidak memicu preflight CORS yang tidak didukung Apps Script.          */
+  function apiLogin(email, password){
+    var u = MASTER_URL + "?action=login"
+          + "&email=" + encodeURIComponent(email)
+          + "&password=" + encodeURIComponent(password);
+    return fetch(u, { method: 'GET', cache: 'no-store' }).then(function(r){ return r.text(); });
+  }
+  function apiAmbil(link, token){
+    var sep = link.indexOf("?") >= 0 ? "&" : "?";
+    var u = link + sep + "token=" + encodeURIComponent(token);
+    return fetch(u, { method: 'GET', cache: 'no-store' }).then(function(r){ return r.text(); });
+  }
+  function apiKirim(link, token, action, noId, nama, alamat, nominal, gawan, tanggal, ket, jenis){
+    var body = new URLSearchParams();
+    body.append('token', token || '');
+    body.append('action', action || '');
+    body.append('no_id', noId || '');
+    body.append('nama', nama || '');
+    body.append('alamat', alamat || '');
+    body.append('nominal_uang', nominal || '');
+    body.append('gawan', gawan || '');
+    body.append('tgl_acara', tanggal || '');
+    body.append('keterangan', ket || '');
+    body.append('jenis_tamu', jenis || '');
+    /* Body URLSearchParams otomatis ber-Content-Type x-www-form-urlencoded
+       (tipe sederhana) sehingga tidak memicu preflight OPTIONS. */
+    return fetch(link, { method: 'POST', body: body }).then(function(r){ return r.text(); });
+  }
+
+  /* ------------------------- pengolahan data ------------------------- */
+  function parseData(txt){
+    var j = safeJson(txt);
+    if(j === null) return null;
+    if(Object.prototype.toString.call(j) === '[object Array]') return j;
+    if(j && Object.prototype.toString.call(j.tamu) === '[object Array]') return j.tamu;
+    if(j && j.status === 'error'){ toast(j.message || 'Gagal mengambil data.'); return null; }
+    return null;
+  }
+  function normalkan(o){
+    if(!o) return null;
+    return {
+      no_id: str(o.no_id),
+      nama: str(o.nama),
+      alamat: str(o.alamat),
+      nominal_uang: str(o.nominal_uang),
+      gawan: str(o.gawan),
+      tgl_acara: bersihkanTanggal(o.tgl_acara),
+      keterangan: str(o.keterangan),
+      jenis_tamu: str(o.jenis_tamu)
+    };
+  }
+
+  /* --------------------------- login --------------------------- */
+  function setLoginLoading(on){
+    $('btnLogin').disabled = on;
+    $('loginBtnText').textContent = on ? 'Memproses...' : 'Masuk';
+    $('loginSpinner').style.display = on ? 'inline-block' : 'none';
+  }
+  function tampilErrorLogin(m){
+    var e = $('loginError');
+    e.textContent = m;
+    e.style.display = 'block';
+  }
+  function prosesLogin(){
+    var email = $('loginEmail').value.trim();
+    var pass  = $('loginPassword').value.trim();
+    if(!email || !pass){ tampilErrorLogin('Email dan Password harus diisi!'); return; }
+
+    $('loginError').style.display = 'none';
+    setLoginLoading(true);
+
+    apiLogin(email, pass).then(function(txt){
+      var j = safeJson(txt);
+      if(j && j.status === 'success'){
+        var token = str(j.token);
+        var url   = str(j.script_url);
+        if(!token || !url){
+          setLoginLoading(false);
+          tampilErrorLogin('Data dari server tidak lengkap.');
+          return;
+        }
+        localStorage.setItem(CFG_LINK, url);
+        localStorage.setItem(CFG_AUTH, token);
+        state.link = url;
+        state.token = token;
+        setLoginLoading(false);
+        masukKeApp();
+        toast('Login berhasil.');
+      }else{
+        setLoginLoading(false);
+        tampilErrorLogin((j && j.message) || 'Email atau password salah.');
+      }
+    }).catch(function(){
+      setLoginLoading(false);
+      tampilErrorLogin('Tidak dapat terhubung ke server. Periksa koneksi internet Anda.');
+    });
+  }
+
+  /* --------------------------- sinkron --------------------------- */
+  function tandaiSinkron(ok){
+    var el = $('statusSinkron');
+    if(ok){
+      var d = new Date();
+      el.textContent = 'Tersinkron ' + ('0'+d.getHours()).slice(-2) + ':' + ('0'+d.getMinutes()).slice(-2);
+    }else{
+      el.textContent = 'Sinkron gagal - menampilkan data tersimpan';
+    }
+  }
+  function sinkron(tampilSpinner){
+    if(!state.link) return;
+    if(tampilSpinner) tampilLoadingBar(true);
+    apiAmbil(state.link, state.token).then(function(txt){
+      var arr = parseData(txt);
+      if(arr){
+        state.data = arr.map(normalkan).filter(function(x){ return x; });
+        try{ localStorage.setItem(CACHE_KEY, JSON.stringify(state.data)); }catch(e){}
+        render();
+        tandaiSinkron(true);
+      }else{
+        tandaiSinkron(false);
+      }
+      tampilLoadingBar(false);
+    }).catch(function(){
+      tandaiSinkron(false);
+      tampilLoadingBar(false);
+    });
+  }
+  function muatCache(){
+    try{
+      var c = localStorage.getItem(CACHE_KEY);
+      if(c){
+        var a = JSON.parse(c);
+        if(Object.prototype.toString.call(a) === '[object Array]') state.data = a;
+      }
+    }catch(e){}
+  }
+  function pasangAutoSinkron(){
+    if(state.timer) clearInterval(state.timer);
+    state.timer = setInterval(function(){
+      if(navigator.onLine && state.link) sinkron(false);
+    }, 5 * 60 * 1000);
+  }
+
+  /* ---------------------------- render ---------------------------- */
+  function render(){
+    var q = state.query.toLowerCase();
+    var list = state.data.filter(function(t){
+      if(!q) return true;
+      return t.nama.toLowerCase().indexOf(q) >= 0 || t.alamat.toLowerCase().indexOf(q) >= 0;
+    });
+    renderRekap(state.data);
+    renderList(list);
+    $('infoJumlah').textContent = state.data.length + ' data tamu';
+  }
+  function kartuMini(label, jml, rp, kelas){
+    return '<div class="mini p-' + kelas + '">'
+      + '<div class="m-lbl">' + label + '</div>'
+      + '<div class="m-val">' + jml + '</div>'
+      + '<div class="m-money">' + rupiah(rp) + '</div>'
+      + '</div>';
+  }
+  function renderRekap(data){
+    var t = { total:0, totalRp:0,
+              putra:0, putraRp:0, putri:0, putriRp:0,
+              pengantin:0, pengantinRp:0, lainnya:0, lainnyaRp:0 };
+    data.forEach(function(x){
+      var n = angka(x.nominal_uang);
+      t.total++; t.totalRp += n;
+      var j = (x.jenis_tamu || '').toLowerCase();
+      if(j.indexOf('putra') >= 0){ t.putra++; t.putraRp += n; }
+      else if(j.indexOf('putri') >= 0){ t.putri++; t.putriRp += n; }
+      else if(j.indexOf('pengantin') >= 0){ t.pengantin++; t.pengantinRp += n; }
+      else { t.lainnya++; t.lainnyaRp += n; }
+    });
+
+    $('rekapBox').innerHTML =
+      '<div class="rt-total">'
+        + '<div><div class="lbl">Jumlah Total Tamu</div><div class="val">' + t.total + '</div></div>'
+        + '<div class="money">' + rupiah(t.totalRp) + '</div>'
+      + '</div>'
+      + '<div class="grid2">'
+        + kartuMini('Tamu Putra', t.putra, t.putraRp, 'putra')
+        + kartuMini('Tamu Putri', t.putri, t.putriRp, 'putri')
+        + kartuMini('Pengantin', t.pengantin, t.pengantinRp, 'pengantin')
+        + kartuMini('Lainnya', t.lainnya, t.lainnyaRp, 'lainnya')
+      + '</div>';
+  }
+  function renderList(list){
+    var box = $('listTamu');
+    if(!list.length){
+      box.innerHTML = '<div class="kosong">'
+        + (state.query ? 'Data tidak ditemukan.' : 'Belum ada data tamu.')
+        + '</div>';
+      return;
+    }
+    var html = '';
+    list.forEach(function(x){
+      html += '<div class="kartu" data-id="' + esc(x.no_id) + '">'
+        + '<div class="k-nama">' + esc(x.nama || '(tanpa nama)') + '</div>'
+        + (x.jenis_tamu ? '<span class="badge">' + esc(x.jenis_tamu) + '</span>' : '')
+        + (x.alamat ? '<div class="k-baris">' + esc(x.alamat) + '</div>' : '')
+        + (x.tgl_acara ? '<div class="k-baris">Tanggal: ' + esc(tampilkanTanggal(x.tgl_acara)) + '</div>' : '')
+        + (x.keterangan ? '<div class="k-baris">' + esc(x.keterangan) + '</div>' : '')
+        + (gawanTampil(x.gawan) ? '<div class="k-gawan">Gawan: ' + esc(x.gawan) + '</div>' : '')
+        + '<div class="k-money">' + rupiah(x.nominal_uang) + '</div>'
+        + '</div>';
+    });
+    box.innerHTML = html;
+
+    Array.prototype.forEach.call(box.querySelectorAll('.kartu'), function(el){
+      el.addEventListener('click', function(){
+        var id = el.getAttribute('data-id');
+        var tamu = null;
+        for(var i=0;i<state.data.length;i++){
+          if(state.data[i].no_id === id){ tamu = state.data[i]; break; }
+        }
+        if(tamu) bukaDetail(tamu);
+      });
+    });
+  }
+
+  /* -------------------------- detail -------------------------- */
+  function detailBaris(label, nilai){
+    return '<div class="detail-row"><div class="dl">' + label + '</div>'
+      + '<div class="dv">' + esc(nilai || '-') + '</div></div>';
+  }
+  function bukaDetail(t){
+    state.detail = t;
+    $('detailBody').innerHTML =
+        detailBaris('Nama', t.nama)
+      + detailBaris('Alamat', t.alamat)
+      + detailBaris('Nominal', rupiah(t.nominal_uang))
+      + detailBaris('Gawan', t.gawan)
+      + detailBaris('Tanggal', tampilkanTanggal(t.tgl_acara))
+      + detailBaris('Jenis', t.jenis_tamu)
+      + detailBaris('Keterangan', t.keterangan);
+    $('sheetDetail').classList.add('show');
+  }
+  function tutupDetail(){ $('sheetDetail').classList.remove('show'); }
+
+  /* --------------------------- form --------------------------- */
+  function perbaruiLainnya(){
+    var tampil = ($('fJenis').value === 'Lainnya');
+    $('wrapLainnya').style.display = tampil ? 'block' : 'none';
+    if(!tampil) $('fLainnya').value = '';
+  }
+  function isiPilihanJenis(nilai){
+    var sel = $('fJenis');
+    sel.innerHTML = '';
+    JENIS.forEach(function(j){
+      var o = document.createElement('option');
+      o.value = j; o.textContent = j;
+      sel.appendChild(o);
+    });
+    var v = str(nilai);
+    var cocok = -1;
+    for(var i=0;i<JENIS.length;i++){
+      if(JENIS[i].toLowerCase() === v.toLowerCase()){ cocok = i; break; }
+    }
+    if(cocok > 0){
+      sel.value = JENIS[cocok];
+    }else if(v && v.toLowerCase() !== 'null'){
+      sel.value = 'Lainnya';
+      $('fLainnya').value = v;
+    }else{
+      sel.value = JENIS[0];
+    }
+    perbaruiLainnya();
+  }
+  function nilaiJenis(){
+    var v = $('fJenis').value;
+    if(v === JENIS[0]) return '';
+    if(v === 'Lainnya'){
+      var t = $('fLainnya').value.trim();
+      return t || 'Lainnya';
+    }
+    return v;
+  }
+  function bukaForm(t){
+    state.editId = t ? t.no_id : null;
+    $('formTitle').textContent = t ? 'Edit Buku Tamu' : 'Tambah Tamu';
+    $('fNama').value        = t ? t.nama : '';
+    $('fAlamat').value      = t ? t.alamat : '';
+    $('fNominal').value     = t ? t.nominal_uang : '';
+    $('fGawan').value       = t ? t.gawan : '';
+    $('fTanggal').value     = t ? keIso(t.tgl_acara) : '';
+    $('fKeterangan').value  = t ? t.keterangan : '';
+    isiPilihanJenis(t ? t.jenis_tamu : '');
+    $('modalForm').classList.add('show');
+  }
+  function tutupForm(){ $('modalForm').classList.remove('show'); }
+
+  function simpanForm(){
+    var action = state.editId ? 'update' : 'insert';
+    var noId   = state.editId || '';
+    tutupForm();
+    tampilLoadingBar(true);
+    apiKirim(
+      state.link, state.token, action, noId,
+      $('fNama').value.trim(),
+      $('fAlamat').value.trim(),
+      $('fNominal').value.trim(),
+      $('fGawan').value.trim(),
+      $('fTanggal').value,
+      $('fKeterangan').value.trim(),
+      nilaiJenis()
+    ).then(function(){
+      toast('Berhasil memproses data!');
+      tampilLoadingBar(false);
+      sinkron(false);
+    }).catch(function(){
+      toast('Gagal menghubungi server');
+      tampilLoadingBar(false);
+    });
+  }
+
+  function hapusDetail(){
+    var t = state.detail;
+    if(!t) return;
+    if(!confirm('Apakah Anda yakin ingin menghapus data tamu ini?')) return;
+    tutupDetail();
+    tampilLoadingBar(true);
+    apiKirim(state.link, state.token, 'delete', t.no_id, '', '', '', '', '', '', '')
+      .then(function(){
+        toast('Data berhasil dihapus.');
+        tampilLoadingBar(false);
+        sinkron(false);
+      })
+      .catch(function(){
+        toast('Gagal menghubungi server');
+        tampilLoadingBar(false);
+      });
+  }
+
+  /* --------------------------- keluar --------------------------- */
+  function keluar(){
+    if(!confirm('Keluar dan ganti akun?')) return;
+    localStorage.removeItem(CFG_LINK);
+    localStorage.removeItem(CFG_AUTH);
+    localStorage.removeItem(CACHE_KEY);
+    state.link = ''; state.token = ''; state.data = []; state.query = '';
+    if(state.timer) clearInterval(state.timer);
+    $('inputCari').value = '';
+    $('loginEmail').value = '';
+    $('loginPassword').value = '';
+    $('loginError').style.display = 'none';
+    tampilkan('viewLogin');
+  }
+
+  /* ------------------------ koneksi / mulai ------------------------ */
+  function perbaruiBanner(){
+    $('bannerOffline').style.display = navigator.onLine ? 'none' : 'block';
+  }
+  function cekHintInstall(){
+    var standalone = (window.navigator.standalone === true)
+      || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+    var isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+    if(isIOS && !standalone && localStorage.getItem(HINT_KEY) !== '1'){
+      $('hintInstall').classList.remove('hidden');
+    }
+  }
+  function masukKeApp(){
+    tampilkan('viewApp');
+    muatCache();
+    render();
+    perbaruiBanner();
+    sinkron(false);
+    pasangAutoSinkron();
+  }
+  function mulai(){
+    state.link  = localStorage.getItem(CFG_LINK) || '';
+    state.token = localStorage.getItem(CFG_AUTH) || '';
+    if(state.link && state.token){
+      masukKeApp();
+    }else{
+      tampilkan('viewLogin');
+    }
+  }
+  function daftarkanServiceWorker(){
+    if('serviceWorker' in navigator && location.protocol.indexOf('http') === 0){
+      navigator.serviceWorker.register('sw.js').catch(function(){});
+    }
+  }
+
+  /* ------------------------------ init ------------------------------ */
+  window.addEventListener('online', function(){ perbaruiBanner(); if(state.link) sinkron(false); });
+  window.addEventListener('offline', perbaruiBanner);
+
+  document.addEventListener('DOMContentLoaded', function(){
+    $('btnLogin').addEventListener('click', prosesLogin);
+    $('loginPassword').addEventListener('keydown', function(e){
+      if(e.key === 'Enter') prosesLogin();
+    });
+
+    $('btnSinkron').addEventListener('click', function(){ sinkron(true); });
+    $('btnKeluar').addEventListener('click', keluar);
+    $('btnTambah').addEventListener('click', function(){ bukaForm(null); });
+    $('inputCari').addEventListener('input', function(e){
+      state.query = e.target.value.trim();
+      render();
+    });
+
+    $('fJenis').addEventListener('change', perbaruiLainnya);
+    $('btnSimpan').addEventListener('click', simpanForm);
+    $('btnBatal').addEventListener('click', tutupForm);
+
+    $('btnTutupDetail').addEventListener('click', tutupDetail);
+    $('btnEditDetail').addEventListener('click', function(){
+      var t = state.detail;
+      tutupDetail();
+      if(t) bukaForm(t);
+    });
+    $('btnHapusDetail').addEventListener('click', hapusDetail);
+
+    $('btnTutupHint').addEventListener('click', function(){
+      localStorage.setItem(HINT_KEY, '1');
+      $('hintInstall').classList.add('hidden');
+    });
+
+    $('modalForm').addEventListener('click', function(e){
+      if(e.target === $('modalForm')) tutupForm();
+    });
+    $('sheetDetail').addEventListener('click', function(e){
+      if(e.target === $('sheetDetail')) tutupDetail();
+    });
+
+    cekHintInstall();
+    mulai();
+    daftarkanServiceWorker();
+  });
+  </script>
+</body>
+</html>
