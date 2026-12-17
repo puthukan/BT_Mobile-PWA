@@ -1,11 +1,11 @@
 /* =========================================================================
-   Service Worker - Buku Tamu Digital
+   Service Worker - BT Mobile
    Menyimpan "kerangka aplikasi" (HTML/CSS/JS/ikon) agar aplikasi bisa
    dibuka saat offline. Permintaan data ke Google Apps Script TIDAK
    di-cache di sini (ditangani cache lokal di dalam aplikasi).
    ========================================================================= */
 
-var CACHE_NAME = 'bukutamu-v1';
+var CACHE_NAME = 'btmobile-v2';
 var APP_SHELL = [
   './',
   './index.html',
